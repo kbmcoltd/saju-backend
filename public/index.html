@@ -555,6 +555,24 @@
   }
   @keyframes fade{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
   .hidden{display:none !important;}
+  .feedback-btn{
+    display:block; margin:14px auto 0; padding:10px 22px;
+    background:#fff; color:#8a6a22;
+    border:1px solid rgba(200,162,78,.6); border-radius:999px;
+    font-size:13.5px; font-weight:700;
+    box-shadow:0 2px 8px rgba(0,0,0,.06);
+  }
+  textarea#feedback-text{
+    width:100%; background:#151928; border:1px solid #363c56; border-radius:10px;
+    padding:12px 13px; color:var(--cream); font-size:14.5px; font-family:inherit;
+    outline:none; resize:vertical; line-height:1.6;
+  }
+  textarea#feedback-text:focus{ border-color:var(--gold); }
+  .card-light textarea#feedback-text{ background:#f7f9fc; border:1px solid rgba(44,42,58,.16); color:#2c2a3a; }
+  .card-light textarea#feedback-text::placeholder{ color:#a9a6b3; }
+  .card-light textarea#feedback-text:focus{ border-color:var(--gold); }
+  .feedback-cats{ flex-wrap:wrap; }
+  .feedback-count{ text-align:right; font-size:11.5px; color:var(--muted); margin-top:4px; }
   .has-tts{position:relative;}
   .has-tts > h2{padding-right:104px;}
   .tts-btn{
@@ -707,6 +725,42 @@
       <span aria-hidden="true">·</span>
       <a onclick="handleDeleteAccount()" data-i18n="home.deleteAccountLink">회원 탈퇴</a>
     </div>
+    <button type="button" class="feedback-btn" data-i18n="feedback.button" onclick="goToFeedback()">💬 의견 보내기</button>
+  </div>
+
+  <!-- FEEDBACK -->
+  <div id="screen-feedback" class="screen hidden">
+    <div class="top-actions">
+      <div class="greet"><b id="feedback-name-slot"></b><span data-i18n="greet.suffix.plain">님</span></div>
+      <div class="top-actions-btns">
+        <button class="logout" data-i18n="nav.home" onclick="showScreen('home')">홈</button>
+        <button class="logout" data-i18n="nav.logout" onclick="logout()">로그아웃</button>
+      </div>
+    </div>
+    <div class="card card-light" id="feedback-form-card">
+      <h2 data-i18n="feedback.title">의견 보내기</h2>
+      <p class="desc" data-i18n="feedback.desc">불편한 점, 오류, 바라는 기능을 알려 주세요. 보내 주신 의견은 앱을 고치는 데 꼭 반영할게요.</p>
+
+      <label data-i18n="feedback.categoryLabel">어떤 의견인가요?</label>
+      <div class="cal-toggle feedback-cats">
+        <button type="button" class="cal-toggle-btn active" data-cat="bug" data-i18n="feedback.cat.bug" onclick="selectFeedbackCategory('bug')">불편·오류</button>
+        <button type="button" class="cal-toggle-btn" data-cat="idea" data-i18n="feedback.cat.idea" onclick="selectFeedbackCategory('idea')">기능 제안</button>
+        <button type="button" class="cal-toggle-btn" data-cat="praise" data-i18n="feedback.cat.praise" onclick="selectFeedbackCategory('praise')">칭찬</button>
+        <button type="button" class="cal-toggle-btn" data-cat="other" data-i18n="feedback.cat.other" onclick="selectFeedbackCategory('other')">기타</button>
+      </div>
+
+      <label for="feedback-text" data-i18n="feedback.textLabel">내용</label>
+      <textarea id="feedback-text" maxlength="1000" rows="7" data-i18n-placeholder="feedback.placeholder" placeholder="예: 손금 결과가 너무 짧아요 / 추천번호를 저장하고 싶어요" oninput="updateFeedbackCount()"></textarea>
+      <div class="feedback-count" id="feedback-count">0 / 1000</div>
+      <div class="err" id="feedback-err"></div>
+      <button class="btn-primary" id="feedback-submit" data-i18n="feedback.submit" onclick="submitFeedback()">보내기</button>
+    </div>
+    <div class="card card-light hidden" id="feedback-done-card">
+      <h2 data-i18n="feedback.doneTitle">소중한 의견 감사합니다 🙏</h2>
+      <p class="desc" data-i18n="feedback.doneDesc">보내 주신 의견은 잘 받았어요. 다음 업데이트에 반영할 수 있도록 꼼꼼히 살펴볼게요.</p>
+      <button class="btn-primary" data-i18n="feedback.more" onclick="resetFeedbackForm()">의견 하나 더 보내기</button>
+    </div>
+    <button class="btn-ghost" data-i18n="result.toHome" onclick="showScreen('home')">홈으로</button>
   </div>
 
   <!-- BIRTH INPUT -->
@@ -975,6 +1029,22 @@ const TRANSLATIONS = {
   'home.face.sub': { ko: '얼굴 사진으로 보는 AI 인상 총평', en: 'AI face reading from a photo of your face' },
   'home.privacyLink': { ko: '개인정보처리방침', en: 'Privacy Policy' },
   'home.termsLink': { ko: '이용약관', en: 'Terms of Service' },
+  'feedback.button': { ko: '💬 의견 보내기', en: '💬 Send Feedback' },
+  'feedback.title': { ko: '의견 보내기', en: 'Send Feedback' },
+  'feedback.desc': { ko: '불편한 점, 오류, 바라는 기능을 알려 주세요. 보내 주신 의견은 앱을 고치는 데 꼭 반영할게요.', en: "Tell us what's inconvenient, any errors, or features you'd like. We use every message to improve the app." },
+  'feedback.categoryLabel': { ko: '어떤 의견인가요?', en: 'What kind of feedback?' },
+  'feedback.cat.bug': { ko: '불편·오류', en: 'Problem' },
+  'feedback.cat.idea': { ko: '기능 제안', en: 'Idea' },
+  'feedback.cat.praise': { ko: '칭찬', en: 'Praise' },
+  'feedback.cat.other': { ko: '기타', en: 'Other' },
+  'feedback.textLabel': { ko: '내용', en: 'Message' },
+  'feedback.placeholder': { ko: '예: 손금 결과가 너무 짧아요 / 추천번호를 저장하고 싶어요', en: 'e.g. The palm reading is too short / I want to save my lucky numbers' },
+  'feedback.submit': { ko: '보내기', en: 'Send' },
+  'feedback.sending': { ko: '보내는 중…', en: 'Sending…' },
+  'feedback.doneTitle': { ko: '소중한 의견 감사합니다 🙏', en: 'Thank you for your feedback 🙏' },
+  'feedback.doneDesc': { ko: '보내 주신 의견은 잘 받았어요. 다음 업데이트에 반영할 수 있도록 꼼꼼히 살펴볼게요.', en: "We've received your message and will review it for the next update." },
+  'feedback.more': { ko: '의견 하나 더 보내기', en: 'Send another' },
+  'feedback.tooShort': { ko: '의견을 5자 이상 적어 주세요.', en: 'Please write at least 5 characters.' },
   'home.deleteAccountLink': { ko: '회원 탈퇴', en: 'Delete Account' },
   'account.deleteConfirm': { ko: '정말 탈퇴하시겠어요? 계정과 관련 데이터가 즉시 삭제되며 되돌릴 수 없습니다.', en: 'Are you sure you want to delete your account? This immediately and permanently removes your account and data.' },
   'account.deletePasswordPrompt': { ko: '본인 확인을 위해 비밀번호를 입력해 주세요.', en: 'Please enter your password to confirm.' },
@@ -1216,7 +1286,7 @@ let suppressHistoryPush = false;
 function showScreen(name, opts){
   opts = opts || {};
   if(typeof stopSpeak==='function') stopSpeak();
-  ['signup','login','reset','home','birth','result','lucky','palm','face'].forEach(s=>{
+  ['signup','login','reset','home','birth','result','lucky','palm','face','feedback'].forEach(s=>{
     document.getElementById('screen-'+s).classList.toggle('hidden', s!==name);
   });
   window.scrollTo(0,0);
@@ -1394,6 +1464,7 @@ async function enterAfterAuth(){
   document.getElementById('birth-name-slot').textContent = currentUser.name;
   document.getElementById('result-name-slot').textContent = currentUser.name;
   document.getElementById('lucky-name-slot').textContent = currentUser.name;
+  document.getElementById('feedback-name-slot').textContent = currentUser.name;
   document.getElementById('palm-name-slot').textContent = currentUser.name;
   document.getElementById('face-name-slot').textContent = currentUser.name;
   showScreen('home', { replace:true });
@@ -1409,6 +1480,50 @@ async function goToSaju(){
     showScreen('birth');
   }
 }
+/* ---------------- 의견 보내기 ---------------- */
+let feedbackCategory = 'bug';
+function selectFeedbackCategory(cat){
+  feedbackCategory = cat;
+  document.querySelectorAll('.feedback-cats .cal-toggle-btn').forEach(b=> b.classList.toggle('active', b.dataset.cat===cat));
+}
+function updateFeedbackCount(){
+  const n = document.getElementById('feedback-text').value.length;
+  document.getElementById('feedback-count').textContent = `${n} / 1000`;
+  document.getElementById('feedback-err').textContent = '';
+}
+function resetFeedbackForm(){
+  document.getElementById('feedback-text').value = '';
+  document.getElementById('feedback-err').textContent = '';
+  selectFeedbackCategory('bug');
+  updateFeedbackCount();
+  document.getElementById('feedback-form-card').classList.remove('hidden');
+  document.getElementById('feedback-done-card').classList.add('hidden');
+}
+function goToFeedback(){
+  resetFeedbackForm();
+  showScreen('feedback');
+}
+async function submitFeedback(){
+  const btn = document.getElementById('feedback-submit');
+  const err = document.getElementById('feedback-err');
+  const message = document.getElementById('feedback-text').value.trim();
+  err.textContent = '';
+  if(message.length < 5){ err.textContent = t('feedback.tooShort'); return; }
+  if(btn.disabled) return;
+  btn.disabled = true;
+  btn.textContent = t('feedback.sending');
+  try{
+    await apiPost('/api/feedback', { category: feedbackCategory, message });
+    document.getElementById('feedback-form-card').classList.add('hidden');
+    document.getElementById('feedback-done-card').classList.remove('hidden');
+  }catch(e){
+    err.textContent = e.message;
+  }finally{
+    btn.disabled = false;
+    btn.textContent = t('feedback.submit');
+  }
+}
+
 // 오늘의 추천번호: needs the birth chart, so ask for it first if it is missing and
 // come back here right after the birth info is saved.
 let afterBirthTarget = 'result';
