@@ -2761,6 +2761,27 @@ function selectFortuneTab(tab){
 
 let resultRenderSeq = 0;
 
+// Element, date label and cache key of today's fortune, shared by the quick and AI paths.
+function todaysFortuneMeta(user){
+  const dayStem = user.saju.day.stem;
+  const element = STEM_ELEMENT[dayStem] || '토';
+  const now = new Date();
+  const todayKey = getTodayKey();
+  const dateLabel = currentLang==='en'
+    ? `As of ${now.getMonth()+1}/${now.getDate()}/${now.getFullYear()} · Today's energy: ${elementLabel(element)}`
+    : `${now.getFullYear()}년 ${now.getMonth()+1}월 ${now.getDate()}일 기준 · 오늘의 기운 '${elementLabel(element)}(${dayStem})'`;
+  const fortuneKey = `v3-${chartSignature(user.saju)}-${isStudentAge() ? 's' : 'w'}-${todayKey}-${currentLang}`;
+  return { dayStem, element, todayKey, dateLabel, fortuneKey };
+}
+function getCachedTodaysFortune(user){
+  const m = todaysFortuneMeta(user);
+  return (user.fortune && user.fortuneKey === m.fortuneKey) ? { element: m.element, items: user.fortune, dateLabel: m.dateLabel } : null;
+}
+// Instant local reading shown while the AI writes today's personalised text.
+function getQuickTodaysFortune(user){
+  const m = todaysFortuneMeta(user);
+  return { element: m.element, items: getFallbackFortune(user, m.element, m.dayStem, m.todayKey), dateLabel: m.dateLabel };
+}
 async function getTodaysFortune(user, chart, dayPA){
   const dayStem = user.saju.day.stem;
   const element = STEM_ELEMENT[dayStem] || '토';
@@ -2964,12 +2985,26 @@ async function renderResult(){
   // Today's cautions come from the same ten-god reading, using today's day pillar.
   const dayReading = buildPeriodReading(saju, periods.day);
 
-  const fortune = await getTodaysFortune(currentUser, chart, dayPA);
-  const fortuneTagText = currentLang==='en' ? `Today's Energy · ${elementLabel(fortune.element)}` : `오늘의 기운 · ${elementLabel(fortune.element)}`;
-  document.getElementById('fortune-tag-wrap').innerHTML =
-    `<span class="fortune-tag">${fortuneTagText}</span>`;
-  renderFortuneItems(fortune.items, dayReading);
-  document.getElementById('fortune-date').textContent = fortune.dateLabel;
+  // Show the screen right away. The first visit of the day used to wait here for the
+  // AI to write today's fortune (several seconds) before anything appeared; now the
+  // basic reading is shown at once and the AI text replaces it when it arrives,
+  // like the month / year / life cards already do. A cached fortune shows immediately.
+  const renderToday = (fortune, pending)=>{
+    const fortuneTagText = currentLang==='en' ? `Today's Energy · ${elementLabel(fortune.element)}` : `오늘의 기운 · ${elementLabel(fortune.element)}`;
+    document.getElementById('fortune-tag-wrap').innerHTML =
+      `<span class="fortune-tag">${fortuneTagText}</span>`;
+    renderFortuneItems(fortune.items, dayReading);
+    document.getElementById('fortune-date').textContent = fortune.dateLabel + (pending ? ' · ' + t('fortune.aiPending') : '');
+  };
+  const cached = getCachedTodaysFortune(currentUser);
+  if(cached){
+    renderToday(cached, false);
+  } else {
+    renderToday(getQuickTodaysFortune(currentUser), true);
+    getTodaysFortune(currentUser, chart, dayPA)
+      .then(f=>{ if(seq===resultRenderSeq) renderToday(f, false); })
+      .catch(e=> console.error('오늘의 운세 표시 실패:', e));
+  }
 }
 
 // Small DOM helpers: every string here is built with textContent, never innerHTML.
