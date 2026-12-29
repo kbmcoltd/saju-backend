@@ -50,6 +50,19 @@ async function initDb() {
       created_at BIGINT NOT NULL
     )
   `);
+  // In-app "의견 보내기" (send feedback). Rows are removed with the account.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS feedback (
+      id SERIAL PRIMARY KEY,
+      phone TEXT NOT NULL,
+      name TEXT NOT NULL,
+      category TEXT NOT NULL,
+      message TEXT NOT NULL,
+      lang TEXT,
+      user_agent TEXT,
+      created_at BIGINT NOT NULL
+    )
+  `);
 }
 
 async function getUser(phone) {
@@ -68,6 +81,7 @@ async function upsertUser(user) {
   );
 }
 async function deleteUser(phone) {
+  await pool.query('DELETE FROM feedback WHERE phone = $1', [phone]);
   await pool.query('DELETE FROM users WHERE phone = $1', [phone]);
 }
 
@@ -86,6 +100,9 @@ function isValidPassword(v) {
 
 /* ---------------- localized error messages (mirrors client TRANSLATIONS keys) ---------------- */
 const ERR = {
+  feedbackTooShort: { ko: '의견을 5자 이상 적어 주세요.', en: 'Please write at least 5 characters.' },
+  feedbackTooLong: { ko: '의견은 1000자까지 적을 수 있어요.', en: 'Feedback can be up to 1000 characters.' },
+  notAdmin: { ko: '관리자만 볼 수 있습니다.', en: 'Only the administrator can view this.' },
   nameRequired: { ko: '이름을 입력해 주세요.', en: 'Please enter your name.' },
   phoneInvalid: { ko: '전화번호를 정확히 입력해 주세요.', en: 'Please enter a valid phone number.' },
   passwordInvalid: { ko: '비밀번호는 영문, 숫자, 특수문자를 포함해 8자 이상이어야 합니다.', en: 'Password must include letters, numbers, and symbols, at least 8 characters.' },
@@ -313,6 +330,55 @@ app.post('/api/auth/account/delete', authLimiter, requireAuth, async (req, res) 
   } catch (e) {
     console.error('/api/auth/account/delete 오류:', e);
     res.status(500).json({ error: errMsg('invalidRequest', req.body && req.body.lang) });
+  }
+});
+
+/* ---------------- 의견 보내기 (in-app feedback) ---------------- */
+const FEEDBACK_CATEGORIES = ['bug', 'idea', 'praise', 'other'];
+const feedbackLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => res.status(429).json({ error: errMsg('tooManyRequests', req.body && req.body.lang) }),
+});
+app.post('/api/feedback', feedbackLimiter, requireAuth, async (req, res) => {
+  const lang = req.body && req.body.lang;
+  try {
+    const category = FEEDBACK_CATEGORIES.includes(req.body.category) ? req.body.category : 'other';
+    const message = String((req.body && req.body.message) || '').trim();
+    if (message.length < 5) return res.status(400).json({ error: errMsg('feedbackTooShort', lang) });
+    if (message.length > 1000) return res.status(400).json({ error: errMsg('feedbackTooLong', lang) });
+    await pool.query(
+      `INSERT INTO feedback (phone, name, category, message, lang, user_agent, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [req.user.phone, req.user.name, category, message, lang === 'en' ? 'en' : 'ko',
+        String(req.get('user-agent') || '').slice(0, 300), Date.now()]
+    );
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('/api/feedback 오류:', e);
+    res.status(500).json({ error: errMsg('invalidRequest', lang) });
+  }
+});
+
+// Reading feedback: only for logged-in accounts whose phone number is listed in the
+// ADMIN_PHONES environment variable (comma separated, digits only), set on Render.
+function isAdmin(user) {
+  const list = String(process.env.ADMIN_PHONES || '').split(',').map(normalizePhone).filter(Boolean);
+  return !!user && list.includes(normalizePhone(user.phone));
+}
+app.get('/api/admin/feedback', requireAuth, async (req, res) => {
+  if (!isAdmin(req.user)) return res.status(403).json({ error: errMsg('notAdmin', req.query && req.query.lang) });
+  try {
+    const { rows } = await pool.query(
+      `SELECT id, name, phone, category, message, lang, user_agent AS "userAgent", created_at AS "createdAt"
+       FROM feedback ORDER BY created_at DESC LIMIT 500`
+    );
+    res.json({ items: rows });
+  } catch (e) {
+    console.error('/api/admin/feedback 오류:', e);
+    res.status(500).json({ error: errMsg('invalidRequest', req.query && req.query.lang) });
   }
 });
 

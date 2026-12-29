@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="dark">
+<title>받은 의견 · 행운사주로또</title>
+<style>
+  :root{ color-scheme:dark; --ink:#12151f; --gold:#c8a24e; --gold-soft:#e3c988; --cream:#efe7d6; --muted:#9aa0b4; --card:#1d2233; --line:#33395280; }
+  *{box-sizing:border-box;}
+  body{ margin:0; background:var(--ink); color:var(--cream); font-family:'Noto Sans KR',system-ui,sans-serif; line-height:1.6; padding:24px 16px 60px; }
+  .wrap{ max-width:760px; margin:0 auto; }
+  h1{ font-size:21px; color:var(--gold-soft); margin:0 0 4px; }
+  .sub{ color:var(--muted); font-size:13px; margin-bottom:18px; }
+  .filters{ display:flex; gap:6px; flex-wrap:wrap; margin-bottom:16px; }
+  .filters button{ background:transparent; color:var(--muted); border:1px solid #363c56; border-radius:999px; padding:6px 12px; font-size:13px; cursor:pointer; font-family:inherit; }
+  .filters button.on{ color:#211a08; background:linear-gradient(135deg,var(--gold-soft),var(--gold)); border-color:transparent; font-weight:700; }
+  .item{ background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin-bottom:10px; }
+  .meta{ display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; font-size:12.5px; color:var(--muted); margin-bottom:8px; }
+  .tag{ font-weight:700; font-size:12px; padding:2px 9px; border-radius:999px; background:#2a3046; color:var(--gold-soft); }
+  .tag.bug{ background:#4a2427; color:#f0a8a0; } .tag.idea{ background:#22384a; color:#9fd0f0; } .tag.praise{ background:#24402c; color:#a5e0b0; }
+  .msg{ white-space:pre-wrap; word-break:break-word; font-size:14.5px; }
+  .ua{ margin-top:8px; font-size:11px; color:#6f7590; word-break:break-all; }
+  .notice{ background:var(--card); border:1px solid var(--line); border-left:3px solid var(--gold); border-radius:10px; padding:14px 16px; font-size:14px; }
+  a{ color:var(--gold-soft); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>받은 의견</h1>
+  <div class="sub" id="sub">불러오는 중…</div>
+  <div class="filters" id="filters"></div>
+  <div id="list"></div>
+</div>
+<script>
+  // Admin-only list of in-app feedback. The server allows it only for accounts listed
+  // in ADMIN_PHONES; everyone else gets 401/403 and sees a short notice.
+  const CAT = { bug:'불편·오류', idea:'기능 제안', praise:'칭찬', other:'기타' };
+  let items = [], filter = 'all';
+  function fmt(ms){
+    const d = new Date(Number(ms) + 9*3600000);
+    const p = n => String(n).padStart(2,'0');
+    return `${d.getUTCFullYear()}.${p(d.getUTCMonth()+1)}.${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+  }
+  function notice(html){ document.getElementById('sub').textContent=''; document.getElementById('list').innerHTML = `<div class="notice">${html}</div>`; }
+  function render(){
+    const counts = { all: items.length };
+    items.forEach(i=> counts[i.category] = (counts[i.category]||0) + 1);
+    const f = document.getElementById('filters'); f.innerHTML = '';
+    [['all','전체'], ...Object.entries(CAT)].forEach(([k,label])=>{
+      const b = document.createElement('button');
+      b.textContent = `${label} ${counts[k]||0}`;
+      b.className = filter===k ? 'on' : '';
+      b.onclick = ()=>{ filter = k; render(); };
+      f.appendChild(b);
+    });
+    const list = document.getElementById('list'); list.innerHTML = '';
+    const shown = items.filter(i=> filter==='all' || i.category===filter);
+    document.getElementById('sub').textContent = `모두 ${items.length}건 · 최신순`;
+    if(!shown.length){ list.innerHTML = '<div class="notice">아직 받은 의견이 없습니다.</div>'; return; }
+    shown.forEach(i=>{
+      const el = document.createElement('div'); el.className = 'item';
+      const meta = document.createElement('div'); meta.className = 'meta';
+      const tag = document.createElement('span'); tag.className = 'tag ' + i.category; tag.textContent = CAT[i.category] || i.category;
+      const who = document.createElement('span'); who.textContent = `${i.name} · ${i.phone}`;
+      const when = document.createElement('span'); when.textContent = fmt(i.createdAt) + (i.lang==='en' ? ' · 영어' : '');
+      meta.append(tag, who, when);
+      const msg = document.createElement('div'); msg.className = 'msg'; msg.textContent = i.message;
+      const ua = document.createElement('div'); ua.className = 'ua'; ua.textContent = i.userAgent || '';
+      el.append(meta, msg, ua);
+      list.appendChild(el);
+    });
+  }
+  fetch('/api/admin/feedback', { credentials:'same-origin' })
+    .then(async r=>{
+      const data = await r.json().catch(()=>({}));
+      if(r.status===401) return notice('먼저 <a href="/">앱(웹)에서 관리자 계정으로 로그인</a>한 뒤 이 페이지를 다시 열어 주세요.');
+      if(r.status===403) return notice('관리자 계정이 아닙니다. Render 환경 변수 <b>ADMIN_PHONES</b>에 관리자 전화번호가 등록되어 있는지 확인해 주세요.');
+      if(!r.ok) return notice('불러오지 못했습니다: ' + (data.error || r.status));
+      items = data.items || []; render();
+    })
+    .catch(()=> notice('네트워크 오류로 불러오지 못했습니다.'));
+</script>
+</body>
+</html>
