@@ -263,6 +263,15 @@
     color:#6c6a78;
   }
   .link-row a{color:#9a6a1e;text-decoration:none;cursor:pointer;font-weight:600;}
+  /* Signup screen: "이미 계정이 있으신가요? [로그인]" with a real, easy-to-tap button. */
+  .login-cta-row{ display:flex; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap; font-size:14px; margin-top:20px; }
+  .login-cta{
+    background:linear-gradient(135deg,var(--gold-soft),var(--gold)); color:#211a08;
+    border:none; border-radius:999px; padding:11px 30px;
+    font-size:15.5px; font-weight:700; letter-spacing:.02em;
+    box-shadow:0 3px 10px rgba(200,162,78,.35);
+  }
+  .login-cta:active{ transform:translateY(1px); }
 
   /* ===== Result screen: pillars ===== */
   .pillars{
@@ -626,7 +635,7 @@
       <div class="err" id="su-err"></div>
       <button class="btn-primary" data-i18n="signup.submit" onclick="handleSignup()">가입하고 시작하기</button>
     </div>
-    <div class="link-row"><span data-i18n="signup.haveAccount">이미 계정이 있으신가요? </span><a data-i18n="nav.login" onclick="showScreen('login')">로그인</a></div>
+    <div class="link-row login-cta-row"><span data-i18n="signup.haveAccount">이미 계정이 있으신가요? </span><button type="button" class="login-cta" data-i18n="nav.login" onclick="showScreen('login')">로그인</button></div>
     <div class="link-row"><a href="/terms.html" target="_blank" rel="noopener" data-i18n="home.termsLink">이용약관</a> · <a href="/privacy.html" target="_blank" rel="noopener" data-i18n="home.privacyLink">개인정보처리방침</a></div>
   </div>
 
